@@ -94,15 +94,21 @@ export const reportService = {
       .gte("issue_date", filters.dateFrom)
       .lte("issue_date", filters.dateTo)
       .order("issue_date", { ascending: false })
-      .order("correlativo", { ascending: false });
+      .order("correlativo", { ascending: false })
+      .order("id");
 
     if (filters.branchId !== "all") {
       query = query.eq("branch_id", filters.branchId);
     }
 
-    const { data, error } = await query;
-    if (error) throw error;
-    return data || [];
+    const invoices: Invoice[] = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await query.range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      invoices.push(...data);
+      if (data.length < pageSize) return invoices;
+    }
   },
 
   mapToAccountingRows(

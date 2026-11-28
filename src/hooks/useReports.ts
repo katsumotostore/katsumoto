@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, subMonths } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import { useBranches } from "@/hooks/useBranches";
 import { reportService } from "@/services/report.service";
@@ -8,16 +8,12 @@ import { queryKeys } from "@/lib/query-keys";
 import type { Invoice } from "@/lib/types";
 
 function getDateRange(months: number = 1) {
-  const now = new Date();
-  const to = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const from = new Date(
-    now.getFullYear(),
-    now.getMonth() - months,
-    now.getDate() + 1
-  );
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima" });
+  const dateTo = today.format(new Date());
+  const from = subMonths(parseISO(dateTo), months);
   return {
     dateFrom: format(from, "yyyy-MM-dd"),
-    dateTo: format(to, "yyyy-MM-dd"),
+    dateTo,
   };
 }
 
