@@ -77,16 +77,16 @@ const selectClass = "w-full rounded-lg border bg-background p-2 text-sm";
 export function CategoryManager() {
   const { all, catalog, isLoading, error, refresh } = useManagedCatalog();
   const queryClient = useQueryClient();
-  const [linkCategory, setLinkCategory] = useState<string | null>(null);
+  const [linkFamily, setLinkFamily] = useState<string | null>(null);
   const [linkModel, setLinkModel] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
   const linkExisting = async () => {
-    if (!linkCategory || !linkModel || linkBusy) return;
+    if (!linkFamily || !linkModel || linkBusy) return;
     setLinkBusy(true);
     try {
-      await machineService.update(linkModel, { category_id: linkCategory });
+      await machineService.update(linkModel, { family_id: linkFamily, category_id: null });
       await queryClient.invalidateQueries({ queryKey: queryKeys.machines.all });
-      setLinkCategory(null);
+      setLinkFamily(null);
       setLinkModel("");
       showSuccess("Modelo vinculado");
     } catch (e) { showError((e as Error).message); }
@@ -94,12 +94,12 @@ export function CategoryManager() {
   };
   const { machineModels, isLoading: machinesLoading, error: machinesError } = useMachines();
   const { saveMachineAsync, isSaving: machineSaving } = useMachineMutations();
-  const [modelCategory, setModelCategory] = useState<string | null>(null);
+  const [modelFamily, setModelFamily] = useState<string | null>(null);
   const [editingModel, setEditingModel] = useState<MachineModel | null>(null);
   const saveModel = async (data: MachineFormValues) => {
     try {
       await saveMachineAsync(data, editingModel);
-      setModelCategory(null);
+      setModelFamily(null);
       setEditingModel(null);
     } catch { return; }
   };
@@ -176,23 +176,23 @@ export function CategoryManager() {
     <div className="flex flex-wrap gap-4 items-center"><Input className="max-w-md" aria-label="Buscar familia o categoría" placeholder="Buscar familia o categoría…" value={search} onChange={e=>setSearch(e.target.value)}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showArchived} onChange={e=>setShowArchived(e.target.checked)}/>Mostrar archivados</label></div>
     <div className="flex flex-wrap gap-3">{all.families.filter(f=>showArchived||f.isActive!==false).map(f=><button key={f.id} onClick={()=>setSelectedFamily(selectedFamily===f.id?null:f.id)} aria-pressed={selectedFamily===f.id} className={`rounded-2xl border px-5 py-3 text-left shadow-sm transition-all hover:shadow-md focus-visible:ring-2 focus-visible:ring-orange-500 ${selectedFamily===f.id?"border-orange-500 ring-1 ring-orange-500":"border-transparent"} ${f.color || colorPresets[0].color}`}><CatalogIcon name={f.icon} className="h-6 w-6 mb-2"/><span className="font-semibold">{f.label}</span><span className="block text-xs text-muted-foreground">{all.categories.filter(c=>all.groups.some(g=>g.id===c.groupId&&g.familyId===f.id)).length} categorías{f.isActive===false?" · Archivada":""}</span></button>)}</div>
     {all.families.filter(f=>(showArchived||f.isActive!==false)&&(!selectedFamily||f.id===selectedFamily)).map(f=><section key={f.id} className="space-y-3"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold text-lg flex items-center gap-3"><span className={`p-2 rounded-xl ${f.color || colorPresets[0].color}`}><CatalogIcon name={f.icon} className="h-5 w-5"/></span>{f.label}</h3>{canManage&&<div className="flex gap-2"><Button size="sm" variant="outline" disabled={f.isActive===false} onClick={()=>openEdit({kind:"category",parent:f.id})}><Plus className="h-4 w-4 mr-1"/>Categoría</Button><Button size="sm" variant="ghost" onClick={()=>openEdit({kind:"family",id:f.id,parent:"root"},f.label)}>Editar familia</Button><Button size="sm" variant="ghost" onClick={()=>openAction({kind:"archive",node:"family",id:f.id,name:f.label,family:f.key,count:assignments.filter(p=>all.categories.some(c=>c.id===p.category_id&&all.groups.some(g=>g.id===c.groupId&&g.familyId===f.id))).length,active:f.isActive!==false})}>{f.isActive===false?"Restaurar":"Archivar"}</Button>{deleteButton("family",f.id,f.label,assignments.filter(p=>all.categories.some(c=>c.id===p.category_id&&all.groups.some(g=>g.id===c.groupId&&g.familyId===f.id))).length)}</div>}</div>
+      <div className="rounded-2xl border bg-card p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h4 className="font-semibold">Modelos de la familia · {machineModels.filter(m => m.family_id === f.id).length}</h4><p className="text-xs text-muted-foreground">Disponibles para productos de cualquier categoría de esta familia.</p></div>
+          {canManage && <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={machinesLoading || !!machinesError || f.isActive===false} onClick={() => { setLinkModel(""); setLinkFamily(f.id); }}>Vincular existente</Button>
+            <Button size="sm" disabled={machinesLoading || !!machinesError || f.isActive===false} onClick={() => { setEditingModel(null); setModelFamily(f.id); }}><Plus className="mr-1 h-4 w-4"/>Agregar modelo</Button>
+          </div>}
+        </div>
+        {machinesError ? <p role="alert" className="text-sm text-destructive">No se pudieron cargar los modelos.</p> : machinesLoading ? <p className="text-sm text-muted-foreground">Cargando modelos…</p> :
+          machineModels.some(m => m.family_id === f.id) ? <div className="flex flex-wrap gap-2">{machineModels.filter(m => m.family_id === f.id).map(m => canManage ?
+            <button key={m.id} type="button" className="inline-flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm hover:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500" aria-label={'Editar modelo ' + m.name} onClick={() => { setEditingModel(m); setModelFamily(f.id); }}>{m.name}<Pencil className="h-3 w-3"/></button> :
+            <span key={m.id} className="rounded-lg border bg-background px-3 py-2 text-sm">{m.name}</span>)}</div> : <p className="text-sm text-muted-foreground">Esta familia aún no tiene modelos.</p>}
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {all.categories.filter(c => all.groups.some(g => g.id===c.groupId && g.familyId===f.id && (showArchived || g.isActive!==false)) && (showArchived || c.isActive!==false) && (!search || f.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()) || c.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))).map(c => <div key={c.id} className="rounded-2xl border bg-card p-4 shadow-sm flex flex-col gap-3">
           {c.imageUrl ? <img src={c.imageUrl} alt="" className="h-36 w-full object-contain rounded-xl bg-muted/30"/> : <div className="h-24 rounded-xl bg-muted/40 flex items-center justify-center"><Tag className="h-7 w-7 text-muted-foreground" aria-hidden="true"/></div>}
           <div><h4 className="font-semibold">{c.name} {c.isActive===false && <span className="text-xs text-muted-foreground">· Archivada</span>}</h4><p className="text-sm text-muted-foreground">{count(c.id)} artículos vinculados</p></div>
-          <div className="rounded-xl border bg-muted/25 p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium">Modelos asociados · {machineModels.filter(m => m.category_id === c.id).length}</span>
-              {canManage && <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="ghost" disabled={machinesLoading || !!machinesError || c.isActive===false} onClick={() => { setLinkModel(""); setLinkCategory(c.id); }}>Vincular existente</Button>
-                <Button size="sm" variant="outline" disabled={machinesLoading || !!machinesError || c.isActive===false} onClick={() => { setEditingModel(null); setModelCategory(c.id); }}><Plus className="mr-1 h-4 w-4"/>Agregar modelo</Button>
-              </div>}
-            </div>
-            {machinesError ? <p className="text-xs text-destructive">No se pudieron cargar los modelos.</p> : machinesLoading ? <p className="text-xs text-muted-foreground">Cargando modelos…</p> :
-              machineModels.filter(m => m.category_id === c.id).length ? <div className="flex flex-wrap gap-2">{machineModels.filter(m => m.category_id === c.id).map(m => canManage ?
-                <button key={m.id} type="button" className="inline-flex items-center gap-1 rounded-lg border bg-background px-2 py-1 text-xs hover:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500" aria-label={`Editar modelo ${m.name}`} onClick={() => { setEditingModel(m); setModelCategory(c.id); }}>{m.name}<Pencil className="h-3 w-3"/></button> :
-                <span key={m.id} className="rounded-lg border bg-background px-2 py-1 text-xs">{m.name}</span>)}</div> : <p className="text-xs text-muted-foreground">Sin modelos asociados.</p>}
-          </div>
           {canManage && <div className="flex flex-wrap gap-2 mt-auto">
             <Button size="sm" variant="ghost" aria-label={`Editar categoría ${c.name}`} onClick={()=>openEdit({kind:"category",id:c.id,parent:f.id},c.name,c.imageUrl)}><Pencil className="h-4 w-4 mr-1"/>Editar</Button>
             <Button size="sm" variant="outline" disabled={!!assignmentsError} onClick={()=>openAction({kind:"reassign",node:"category",id:c.id,name:c.name,family:f.key,count:count(c.id)})}><ArrowRightLeft className="h-4 w-4 mr-1"/>Reasignar</Button>
@@ -203,19 +203,19 @@ export function CategoryManager() {
       </div>
       {!all.categories.some(c=>all.groups.some(g=>g.id===c.groupId&&g.familyId===f.id)) && <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">Esta familia aún no tiene categorías.</p>}
     </section>)}
-    <Dialog open={!!linkCategory} onOpenChange={open => { if (!open && !linkBusy) setLinkCategory(null); }}>
+    <Dialog open={!!linkFamily} onOpenChange={open => { if (!open && !linkBusy) setLinkFamily(null); }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Vincular modelo existente</DialogTitle><DialogDescription>Selecciona un modelo sin categoría del catálogo para asociarlo a {all.categories.find(c => c.id === linkCategory)?.name}.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Vincular modelo existente</DialogTitle><DialogDescription>Selecciona un modelo sin familia para asociarlo a {all.families.find(f => f.id === linkFamily)?.label}.</DialogDescription></DialogHeader>
         <Label htmlFor="existing-model">Modelo</Label>
         <select id="existing-model" className={selectClass} value={linkModel} onChange={e => setLinkModel(e.target.value)}>
           <option value="">Selecciona un modelo</option>
-          {machineModels.filter(m => !m.category_id).map(m => <option key={m.id} value={m.id}>{m.name} · {m.brand} · {m.model}</option>)}
+          {machineModels.filter(m => !m.family_id).map(m => <option key={m.id} value={m.id}>{m.name} · {m.brand} · {m.model}</option>)}
         </select>
-        {!machineModels.some(m => !m.category_id) && <p className="text-sm text-muted-foreground">No hay modelos pendientes de clasificar.</p>}
-        <div className="flex justify-end gap-2"><Button variant="ghost" disabled={linkBusy} onClick={() => setLinkCategory(null)}>Cancelar</Button><Button disabled={!linkModel || linkBusy} onClick={() => void linkExisting()}>{linkBusy ? "Vinculando…" : "Vincular"}</Button></div>
+        {!machineModels.some(m => !m.family_id) && <p className="text-sm text-muted-foreground">No hay modelos pendientes de clasificar.</p>}
+        <div className="flex justify-end gap-2"><Button variant="ghost" disabled={linkBusy} onClick={() => setLinkFamily(null)}>Cancelar</Button><Button disabled={!linkModel || linkBusy} onClick={() => void linkExisting()}>{linkBusy ? "Vinculando…" : "Vincular"}</Button></div>
       </DialogContent>
     </Dialog>
-    <MachineFormDialog open={!!modelCategory} onOpenChange={open => { if (!open && !machineSaving) { setModelCategory(null); setEditingModel(null); } }} onSave={saveModel} editingMachine={editingModel} initialCategoryId={modelCategory || undefined}/>
+    <MachineFormDialog open={!!modelFamily} onOpenChange={open => { if (!open && !machineSaving) { setModelFamily(null); setEditingModel(null); } }} onSave={saveModel} editingMachine={editingModel} initialFamilyId={modelFamily || undefined}/>
     <Dialog open={!!edit} onOpenChange={open=>{if(!open&&!busy)setEdit(null);}}><DialogContent><DialogHeader><DialogTitle>{edit?.id?"Editar":"Crear"} {edit?.kind==="family"?"familia":"categoría"}</DialogTitle><DialogDescription>Los artículos conservan su vínculo cuando cambias el nombre.</DialogDescription></DialogHeader>
       <form className="space-y-4" onSubmit={e=>{e.preventDefault();void save();}}>
         <Label htmlFor="catalog-name">Nombre</Label><Input id="catalog-name" autoFocus value={name} maxLength={100} onChange={e=>setName(e.target.value)}/>
@@ -224,7 +224,7 @@ export function CategoryManager() {
       </form>
     </DialogContent></Dialog>
     <Dialog open={!!action} onOpenChange={open=>{if(!open&&!busy)setAction(null);}}><DialogContent><DialogHeader><DialogTitle>{action?.kind==="delete"?"Eliminar definitivamente":action?.kind==="archive"?(action.active?"Archivar":"Restaurar"):"Reasignar clasificación"}</DialogTitle><DialogDescription>{action?.name} · {action?.count} artículos vinculados.</DialogDescription></DialogHeader>
-      {action?.kind==="delete"?<p className="text-sm">Se eliminará esta clasificación{action.node!=="category"?" y las categorías que contiene":""}. Los {action.count} artículos vinculados quedarán por asignar. No se eliminarán productos ni se modificarán precios, existencias o comprobantes. Esta acción no se puede deshacer desde la pantalla.</p>:action?.kind==="archive"?<p className="text-sm">{action.active?"Los artículos conservan su clasificación. Esta opción dejará de ofrecerse en nuevas asignaciones.":"Volverá a estar disponible para nuevas asignaciones."}</p>:<div className="space-y-3"><p className="text-sm">{action?.kind==="reassign"?"Se trasladarán todos los artículos, incluidos inactivos, al destino y se archivará la categoría de origen. No cambia precios, stock ni comprobantes históricos.":"Selecciona el destino de este artículo."}</p><Label htmlFor="catalog-target">Categoría destino</Label><select id="catalog-target" className={selectClass} value={target} onChange={e=>setTarget(e.target.value)}><option value="">Selecciona un destino</option>{catalog.categories.filter(c=>c.id!==action?.id).map(c=><option key={c.id} value={c.id}>{catalog.families.find(f=>f.id===catalog.groups.find(g=>g.id===c.groupId)?.familyId)?.label} / {c.name}</option>)}</select></div>}
+      {action?.kind==="delete"?<p className="text-sm">Se eliminará esta clasificación{action.node!=="category"?" y las categorías que contiene":""}. Los {action.count} artículos vinculados quedarán por asignar. No se eliminarán productos ni se modificarán precios, existencias o comprobantes. Si eliminas una familia, sus modelos quedarán sin familia y conservarán sus vínculos con productos. Esta acción no se puede deshacer desde la pantalla.</p>:action?.kind==="archive"?<p className="text-sm">{action.active?"Los artículos conservan su clasificación. Esta opción dejará de ofrecerse en nuevas asignaciones.":"Volverá a estar disponible para nuevas asignaciones."}</p>:<div className="space-y-3"><p className="text-sm">{action?.kind==="reassign"?"Se trasladarán todos los artículos, incluidos inactivos, al destino y se archivará la categoría de origen. No cambia precios, stock ni comprobantes históricos.":"Selecciona el destino de este artículo."}</p><Label htmlFor="catalog-target">Categoría destino</Label><select id="catalog-target" className={selectClass} value={target} onChange={e=>setTarget(e.target.value)}><option value="">Selecciona un destino</option>{catalog.categories.filter(c=>c.id!==action?.id).map(c=><option key={c.id} value={c.id}>{catalog.families.find(f=>f.id===catalog.groups.find(g=>g.id===c.groupId)?.familyId)?.label} / {c.name}</option>)}</select></div>}
       <div className="flex justify-end gap-2"><Button variant="ghost" disabled={busy} onClick={()=>setAction(null)}>Cancelar</Button><Button variant={action?.kind==="delete"?"destructive":"default"} disabled={busy||(!["archive","delete"].includes(action?.kind ?? "")&&!target)} onClick={()=>void apply()}>{busy?"Aplicando…":action?.kind==="delete"?"Eliminar y dejar por asignar":"Confirmar cambio"}</Button></div>
     </DialogContent></Dialog>
   </div>;

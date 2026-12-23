@@ -27,7 +27,6 @@ export default function MachineModels() {
   const debouncedSearch = useDebounce(search);
   const { catalog, isLoading: catalogLoading, error: catalogError } = useManagedCatalog();
   const [familyFilter, setFamilyFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
   const [brandFilter, setBrandFilter] = useState("all");
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -39,20 +38,17 @@ export default function MachineModels() {
     return machineModels.filter((m) => {
       const q = debouncedSearch.toLowerCase();
       const matchSearch = m.name.toLowerCase().includes(q) || m.brand.toLowerCase().includes(q) || m.model.toLowerCase().includes(q);
-      const category = catalog.categories.find(c => c.id === m.category_id);
-      const group = catalog.groups.find(g => g.id === category?.groupId);
-      const matchFamily = familyFilter === "all" || group?.familyId === familyFilter;
-      const matchCategory = categoryFilter === "all" || (categoryFilter === "unassigned" ? !category : category?.id === categoryFilter);
+      const matchFamily = familyFilter === "all" || (familyFilter === "unassigned" ? !m.family_id : m.family_id === familyFilter);
       const matchBrand = brandFilter === "all" || m.brand === brandFilter;
-      return matchSearch && matchFamily && matchCategory && matchBrand;
+      return matchSearch && matchFamily && matchBrand;
     });
-  }, [machineModels, debouncedSearch, familyFilter, categoryFilter, brandFilter, catalog]);
+  }, [machineModels, debouncedSearch, familyFilter, brandFilter]);
 
   const machineComparators = useMemo(() => ({
     name: (a: MachineModel, b: MachineModel) => a.name.localeCompare(b.name),
     brand: (a: MachineModel, b: MachineModel) => a.brand.localeCompare(b.brand),
     model: (a: MachineModel, b: MachineModel) => a.model.localeCompare(b.model),
-    category: (a: MachineModel, b: MachineModel) => (catalog.categories.find(c => c.id === a.category_id)?.name || "").localeCompare(catalog.categories.find(c => c.id === b.category_id)?.name || ""),
+    category: (a: MachineModel, b: MachineModel) => (catalog.families.find(f => f.id === a.family_id)?.label || "").localeCompare(catalog.families.find(f => f.id === b.family_id)?.label || ""),
     year: (a: MachineModel, b: MachineModel) => (a.year || 0) - (b.year || 0),
   }), [catalog]);
 
@@ -93,7 +89,6 @@ export default function MachineModels() {
   }
 
   const updateSearch = (v: string) => { setSearch(v); pagination.resetPage(); };
-  const updateCategoryFilter = (v: string) => { setCategoryFilter(v); pagination.resetPage(); };
   const updateBrandFilter = (v: string) => { setBrandFilter(v); pagination.resetPage(); };
 
   const openNew = () => { setEditingMachine(null); setDialogOpen(true); };
@@ -131,10 +126,8 @@ export default function MachineModels() {
         search={search}
         onSearchChange={updateSearch}
         familyFilter={familyFilter}
-        onFamilyChange={v => { setFamilyFilter(v); setCategoryFilter("all"); pagination.resetPage(); }}
+        onFamilyChange={v => { setFamilyFilter(v); pagination.resetPage(); }}
         catalog={catalog}
-        categoryFilter={categoryFilter}
-        onCategoryChange={updateCategoryFilter}
         brandFilter={brandFilter}
         onBrandChange={updateBrandFilter}
         usedBrands={usedBrands}

@@ -9,14 +9,12 @@ interface MachineFiltersProps {
   catalog: ManagedCatalog;
   search: string;
   onSearchChange: (value: string) => void;
-  categoryFilter: string;
-  onCategoryChange: (value: string) => void;
   brandFilter: string;
   onBrandChange: (value: string) => void;
   usedBrands: string[];
 }
 
-export function MachineFilters({ familyFilter, onFamilyChange, catalog, search, onSearchChange, categoryFilter, onCategoryChange, brandFilter, onBrandChange, usedBrands }: MachineFiltersProps) {
+export function MachineFilters({ familyFilter, onFamilyChange, catalog, search, onSearchChange, brandFilter, onBrandChange, usedBrands }: MachineFiltersProps) {
   return (
     <div className="flex flex-col sm:flex-row gap-3">
       <div className="relative flex-1">
@@ -32,14 +30,7 @@ export function MachineFilters({ familyFilter, onFamilyChange, catalog, search, 
         <SelectTrigger className="w-full sm:w-48 rounded-xl" aria-label="Familia"><SelectValue placeholder="Familia"/></SelectTrigger>
         <SelectContent><SelectItem value="all">Todas las familias</SelectItem>
           {catalog.families.map(f => <SelectItem key={f.id} value={f.id}>{f.label}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      <Select value={categoryFilter} onValueChange={onCategoryChange}>
-        <SelectTrigger className="w-full sm:w-48 rounded-xl" aria-label="Categoría"><SelectValue placeholder="Categoría"/></SelectTrigger>
-        <SelectContent><SelectItem value="all">Todas las categorías</SelectItem>
-          {familyFilter === "all" && <SelectItem value="unassigned">Sin clasificar</SelectItem>}
-          {catalog.categories.filter(c => familyFilter === "all" || catalog.groups.some(g => g.id === c.groupId && g.familyId === familyFilter))
-            .map(c => <SelectItem key={c.id} value={c.id}>{c.name} · {catalog.families.find(f => f.id === catalog.groups.find(g => g.id === c.groupId)?.familyId)?.label}</SelectItem>)}
+          <SelectItem value="unassigned">Sin familia</SelectItem>
         </SelectContent>
       </Select>
       <Select value={brandFilter} onValueChange={onBrandChange}>

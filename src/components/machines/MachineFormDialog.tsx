@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useManagedCatalog } from "@/hooks/useManagedCatalog";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const defaultValues: MachineFormValues = {
-  name: "", brand: "", model: "", category: "otro", category_id: "", year: "", description: "",
+  name: "", brand: "", model: "", category: "otro", family_id: "",
 };
 
 interface MachineFormDialogProps {
@@ -20,19 +20,17 @@ interface MachineFormDialogProps {
   onOpenChange: (open: boolean) => void;
   onSave: (data: MachineFormValues) => void;
   editingMachine: MachineModel | null;
-  initialCategoryId?: string;
+  initialFamilyId?: string;
 }
 
-export function MachineFormDialog({ open, onOpenChange, onSave, editingMachine, initialCategoryId }: MachineFormDialogProps) {
+export function MachineFormDialog({ open, onOpenChange, onSave, editingMachine, initialFamilyId }: MachineFormDialogProps) {
   const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<MachineFormValues>({
     resolver: zodResolver(machineFormSchema),
     defaultValues,
   });
-  const { catalog, isLoading, error } = useManagedCatalog();
-  const [familyId, setFamilyId] = useState("");
-  const categoryId = watch("category_id");
-  const categories = catalog.categories.filter(c => catalog.groups.some(g => g.id === c.groupId && g.familyId === familyId));
-  const formBrand = watch("brand");
+  const { catalog, all, isLoading, error } = useManagedCatalog();
+  const familyId = watch("family_id");
+  const archivedFamily = all.families.find(f => f.id === familyId && f.isActive === false);
 
   useEffect(() => {
     if (open) {
@@ -42,22 +40,13 @@ export function MachineFormDialog({ open, onOpenChange, onSave, editingMachine, 
           brand: editingMachine.brand,
           model: editingMachine.model,
           category: editingMachine.category,
-          category_id: editingMachine.category_id || "",
-          year: editingMachine.year?.toString() || "",
-          description: editingMachine.description || "",
+          family_id: editingMachine.family_id || "",
         });
       } else {
-        reset({ ...defaultValues, category_id: initialCategoryId || "" });
+        reset({ ...defaultValues, family_id: initialFamilyId || "" });
       }
     }
-  }, [open, editingMachine, initialCategoryId, reset]);
-
-  useEffect(() => {
-    if (!open) return;
-    const id = editingMachine?.category_id || initialCategoryId;
-    const category = catalog.categories.find(c => c.id === id);
-    setFamilyId(catalog.groups.find(g => g.id === category?.groupId)?.familyId || "");
-  }, [open, editingMachine, initialCategoryId, catalog]);
+  }, [open, editingMachine, initialFamilyId, reset]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -67,57 +56,39 @@ export function MachineFormDialog({ open, onOpenChange, onSave, editingMachine, 
         </DialogHeader>
         <form onSubmit={handleSubmit(onSave)} className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>Nombre *</Label>
-            <Input {...register("name")} className="rounded-xl" placeholder="Ej: Macheteadora ZAP-200" />
+            <Label htmlFor="machine-name">Nombre *</Label>
+            <Input id="machine-name" {...register("name")} className="rounded-xl" placeholder="Nombre del modelo" />
             {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Marca *</Label>
-              <Select value={formBrand} onValueChange={(v) => setValue("brand", v)}>
-                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                <SelectContent>
-                  {MACHINE_BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="machine-brand">Marca *</Label>
+              <Input id="machine-brand" {...register("brand")} list="machine-brands" className="rounded-xl" placeholder="Selecciona o escribe" />
+              <datalist id="machine-brands">{MACHINE_BRANDS.map(b => <option key={b} value={b}/>)}</datalist>
               {errors.brand && <p className="text-xs text-red-500">{errors.brand.message}</p>}
             </div>
             <div className="space-y-2">
-              <Label>Modelo *</Label>
-              <Input {...register("model")} className="rounded-xl" placeholder="Ej: ZAP-200" />
+              <Label htmlFor="machine-model">Modelo *</Label>
+              <Input id="machine-model" {...register("model")} className="rounded-xl" placeholder="Código del modelo" />
               {errors.model && <p className="text-xs text-red-500">{errors.model.message}</p>}
             </div>
           </div>
           <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
             <p className="text-sm font-semibold">Clasificación del catálogo</p>
             <div className="space-y-2">
-              <Label>Familia *</Label>
-              <Select value={familyId} onValueChange={id => { setFamilyId(id); setValue("category_id", ""); }} disabled={isLoading || !!error}>
-                <SelectTrigger><SelectValue placeholder="Selecciona una familia" /></SelectTrigger>
-                <SelectContent>{catalog.families.map(f => <SelectItem key={f.id} value={f.id}>{f.label}</SelectItem>)}</SelectContent>
+              <Label htmlFor="machine-family">Familia *</Label>
+              <Select value={familyId} onValueChange={id => setValue("family_id", id, { shouldValidate: true })} disabled={isLoading || !!error}>
+                <SelectTrigger id="machine-family"><SelectValue placeholder="Selecciona una familia" /></SelectTrigger>
+                <SelectContent>
+                  {archivedFamily && <SelectItem value={archivedFamily.id} disabled>{archivedFamily.label} · Archivada</SelectItem>}
+                  {catalog.families.map(f => <SelectItem key={f.id} value={f.id}>{f.label}</SelectItem>)}
+                </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Categoría *</Label>
-              <Select value={categoryId} onValueChange={v => setValue("category_id", v, { shouldValidate: true })} disabled={!familyId || isLoading}>
-                <SelectTrigger><SelectValue placeholder="Selecciona una categoría" /></SelectTrigger>
-                <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-              </Select>
-              {errors.category_id && <p className="text-xs text-destructive">{errors.category_id.message}</p>}
+              <p className="text-xs text-muted-foreground">El modelo estará disponible para productos de esta familia.</p>
+              {editingMachine && familyId !== editingMachine.family_id && <p className="text-xs text-amber-700 dark:text-amber-400">Los productos ya vinculados conservarán este modelo. Revisa su compatibilidad después del cambio.</p>}
+              {errors.family_id && <p className="text-xs text-destructive">{errors.family_id.message}</p>}
               {error && <p role="alert" className="text-sm text-destructive">No se pudo cargar el catálogo.</p>}
-              {familyId && !categories.length && <p className="text-xs text-muted-foreground">Esta familia aún no tiene categorías activas.</p>}
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Año</Label>
-              <Input type="number" {...register("year")} className="rounded-xl" placeholder="2024" min={1990} max={2030} />
-              {errors.year && <p className="text-xs text-red-500">{errors.year.message}</p>}
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label>Descripción</Label>
-            <Input {...register("description")} className="rounded-xl" placeholder="Notas sobre este modelo..." />
           </div>
           <DialogFooter>
             <Button variant="outline" type="button" onClick={() => onOpenChange(false)} className="rounded-xl">Cancelar</Button>

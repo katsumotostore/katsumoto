@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { useManagedCatalog } from "@/hooks/useManagedCatalog";
+import { useMachineMutations } from "@/hooks/useMachineMutations";
+import { MachineFormDialog } from "@/components/machines/MachineFormDialog";
+import type { MachineFormValues } from "@/lib/schemas";
 import { categoryService } from "@/services/category.service";
 import { showError } from "@/utils/toast";
 import { useAuth } from "@/lib/auth-context";
@@ -107,12 +110,25 @@ export function ProductFormDialog({
   const [categorySearch, setCategorySearch] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
+  const [createModelOpen, setCreateModelOpen] = useState(false);
+  const { saveMachineAsync, isSaving: modelSaving } = useMachineMutations();
   const [chosenFamily, setChosenFamily] = useState<string | null>(null);
-  useEffect(() => { setChosenFamily(null); setCategorySearch(""); }, [open, editingProduct?.id]);
+  useEffect(() => { setChosenFamily(null); setCategorySearch(""); setModelSearch(""); setCreateModelOpen(false); }, [open, editingProduct?.id]);
   const family = catalog.families.find(f => f.id === (chosenFamily ?? catalog.groups.find(g => g.key === formCategoryGroup)?.familyId));
   const formCategories = catalog.categories.filter(c => catalog.groups.some(g => g.id === c.groupId && g.familyId === family?.id));
   const categoryId = watch("category_id");
   const validCategory = formCategories.find(c => c.id === categoryId);
+  const createModel = async (data: MachineFormValues) => {
+    try {
+      const created = await saveMachineAsync(data, null) as MachineModel;
+      if (created?.id) {
+        const selected = watch("selectedMachineIds") || [];
+        setValue("selectedMachineIds", [...new Set([...selected, created.id])], { shouldDirty: true });
+      }
+      setModelSearch("");
+      setCreateModelOpen(false);
+    } catch { return; }
+  };
   const chooseCategory = (id: string) => {
     const category = formCategories.find(c => c.id === id);
     const group = catalog.groups.find(g => g.id === category?.groupId);
@@ -392,13 +408,19 @@ export function ProductFormDialog({
                 <Cog className="w-4 h-4" />
                 Modelos de Máquina Compatibles
               </Label>
-              <p className="text-xs text-muted-foreground">Selecciona todos los modelos compatibles con la categoría elegida.</p>
-              <Input aria-label="Buscar modelos compatibles" placeholder="Buscar por nombre, marca o modelo…" value={modelSearch} onChange={e => setModelSearch(e.target.value)} disabled={!categoryId}/>
+              <p className="text-xs text-muted-foreground">Selecciona todos los modelos compatibles de la familia elegida. Puedes elegir varios.</p>
+              <Input aria-label="Buscar modelos compatibles" placeholder="Buscar por nombre, marca o modelo…" value={modelSearch} onChange={e => setModelSearch(e.target.value)} disabled={!family}/>
               <div className="flex items-center justify-between text-xs text-muted-foreground" aria-live="polite">
                 <span>{formSelectedMachineIds.length} seleccionados</span>
+                {canManage && family && <Button type="button" size="sm" variant="outline" onClick={() => setCreateModelOpen(true)}>Agregar modelo</Button>}
               </div>
+              {formSelectedMachineIds.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Modelos seleccionados">
+                {formSelectedMachineIds.map(id => <button key={id} type="button" onClick={() => toggleMachine(id)} className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-50 px-3 py-1 text-xs text-orange-900 dark:bg-orange-950 dark:text-orange-200" aria-label={`Quitar ${machineModels.find(m => m.id === id)?.name || "modelo"}`}>
+                  {machineModels.find(m => m.id === id)?.name || "Modelo vinculado"}<X className="h-3 w-3"/>
+                </button>)}
+              </div>}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto">
-                {machineModels.filter(m => m.is_active && ((!!categoryId && m.category_id === categoryId) || formSelectedMachineIds.includes(m.id)))
+                {machineModels.filter(m => m.is_active && ((!!family && m.family_id === family.id) || formSelectedMachineIds.includes(m.id)))
                   .filter(m => [m.name,m.brand,m.model].join(" ").toLocaleLowerCase().includes(modelSearch.toLocaleLowerCase()))
                   .map(machine => {
                     const selected = formSelectedMachineIds.includes(machine.id);
@@ -406,12 +428,12 @@ export function ProductFormDialog({
                       className={"flex items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 " + (selected ? "border-orange-500 bg-orange-50 dark:bg-orange-950/30" : "hover:bg-muted/50")}>
                       <span aria-hidden="true" className={"flex h-5 w-5 shrink-0 items-center justify-center rounded border " + (selected ? "bg-orange-600 text-white border-orange-600" : "border-muted-foreground/50")}>{selected ? "✓" : ""}</span>
                       <span className="min-w-0"><span className="block font-medium text-sm">{machine.name}</span><span className="block text-xs text-muted-foreground">{machine.brand} · {machine.model}</span>
-                        {machine.category_id !== categoryId && <span className="text-xs text-amber-700 dark:text-amber-400">Vínculo de otra categoría</span>}</span>
+                        {machine.family_id !== family?.id && <span className="text-xs text-amber-700 dark:text-amber-400">Vínculo de otra familia</span>}</span>
                     </button>;
                   })}
               </div>
-              {!categoryId && <p className="text-xs text-muted-foreground">Elige una categoría para ver sus modelos.</p>}
-              {categoryId && !machineModels.some(m => m.is_active && m.category_id === categoryId) && <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Esta categoría aún no tiene modelos. Puedes agregarlos desde la pestaña Categorías.</p>}
+              {!family && <p className="text-xs text-muted-foreground">Elige una familia para ver sus modelos.</p>}
+              {family && !machineModels.some(m => m.is_active && m.family_id === family.id) && <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Esta familia aún no tiene modelos. Puedes agregarlos aquí o desde Categorías.</p>}
             </div>
             <div className="sm:col-span-2">
               <PriceTiersEditor
@@ -442,6 +464,7 @@ export function ProductFormDialog({
             </Button>
           </DialogFooter>
         </form>
+        <MachineFormDialog open={createModelOpen} onOpenChange={v => { if (!modelSaving) setCreateModelOpen(v); }} onSave={createModel} editingMachine={null} initialFamilyId={family?.id}/>
       </DialogContent>
     </Dialog>
   );

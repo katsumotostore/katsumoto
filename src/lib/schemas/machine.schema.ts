@@ -15,13 +15,6 @@ export const machineFormSchema = z.object({
   brand: z.string().min(1, "Marca requerida").max(80, "Máximo 80 caracteres"),
   model: z.string().min(1, "Modelo requerido").max(80, "Máximo 80 caracteres"),
   category: MachineCategoryEnum,
-  category_id: z.string().uuid("Selecciona una categoría del catálogo"),
-  year: z.string()
-    .refine(
-      (val) => val === "" || (/^\d{4}$/.test(val) && parseInt(val) >= 1900 && parseInt(val) <= new Date().getFullYear() + 1),
-      "Año inválido (1900-" + (new Date().getFullYear() + 1) + ")"
-    )
-    .default(""),
-  description: z.string().max(500, "Máximo 500 caracteres").default(""),
+  family_id: z.string().uuid("Selecciona una familia del catálogo"),
 });
 export type MachineFormValues = z.infer<typeof machineFormSchema>;

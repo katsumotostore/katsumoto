@@ -63,16 +63,12 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
   }, [productMachines]);
   const categories = useMemo(() => catalogCategories(catalog, familyFilter, "all"), [catalog, familyFilter]);
   const models = useMemo(() => {
-    const ids = new Set<string>();
-    for (const p of products) {
-      if (typeFilter !== "all" && p.product_family !== typeFilter) continue;
-      if (familyFilter !== "all" && familyByProduct.get(p.id) !== familyFilter) continue;
-      if (categoryFilter !== "all" && p.category_id !== categoryFilter) continue;
-      for (const id of modelsByProduct.get(p.id) ?? []) ids.add(id);
-    }
-    return machineModels.filter(m => m.is_active && ids.has(m.id))
+    const category = catalog.categories.find(c => c.id === categoryFilter);
+    const categoryFamilyId = catalog.groups.find(g => g.id === category?.groupId)?.familyId;
+    const familyId = familyFilter === "all" ? categoryFamilyId : catalog.families.find(f => f.key === familyFilter)?.id;
+    return machineModels.filter(m => m.is_active && (!familyId || m.family_id === familyId))
       .sort((a,b) => a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model) || a.name.localeCompare(b.name));
-  }, [products, typeFilter, familyFilter, categoryFilter, familyByProduct, modelsByProduct, machineModels]);
+  }, [catalog, familyFilter, categoryFilter, machineModels]);
 
   const changeType = (value: string) => {
     setTypeFilter(value); setFamilyFilter("all"); setCategoryFilter("all"); setModelFilter("all"); setPage(1);
@@ -167,7 +163,7 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
             <Select value={modelFilter} onValueChange={v => { setModelFilter(v); setPage(1); }} disabled={modelsLoading || !!modelsError}>
               <SelectTrigger aria-label="Modelo compatible" className="h-9 rounded-lg"><SelectValue placeholder="Todos los modelos"/></SelectTrigger>
               <SelectContent><SelectItem value="all">Todos los modelos</SelectItem>
-                {models.map(m => <SelectItem key={m.id} value={m.id}>{m.brand} · {m.model} · {m.name}</SelectItem>)}
+                {models.map(m => <SelectItem key={m.id} value={m.id}>{m.brand} · {m.model} · {m.name}{familyFilter === "all" ? ` · ${catalog.families.find(f => f.id === m.family_id)?.label || "Sin familia"}` : ""}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

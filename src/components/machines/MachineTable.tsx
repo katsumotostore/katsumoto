@@ -20,7 +20,7 @@ interface MachineTableProps {
 }
 
 export function MachineTable({ machines, sort, toggleSort, pagination, totalItems, getProductCount, onEdit, onDelete }: MachineTableProps) {
-  const { catalog } = useManagedCatalog();
+  const { all: catalog } = useManagedCatalog();
   return (
     <>
       <Card className="rounded-2xl shadow-sm">
@@ -32,7 +32,7 @@ export function MachineTable({ machines, sort, toggleSort, pagination, totalItem
                   <SortableHeader column="name" label="Modelo" className="text-left" isActive={sort.column === "name"} direction={sort.direction} onSort={toggleSort} />
                   <SortableHeader column="brand" label="Marca" className="text-left" isActive={sort.column === "brand"} direction={sort.direction} onSort={toggleSort} />
                   <SortableHeader column="model" label="Código" className="text-left hidden md:table-cell" isActive={sort.column === "model"} direction={sort.direction} onSort={toggleSort} />
-                  <SortableHeader column="category" label="Categoría" className="text-left hidden lg:table-cell" isActive={sort.column === "category"} direction={sort.direction} onSort={toggleSort} />
+                  <SortableHeader column="category" label="Familia" className="text-left hidden lg:table-cell" isActive={sort.column === "category"} direction={sort.direction} onSort={toggleSort} />
                   <SortableHeader column="year" label="Año" className="text-center hidden lg:table-cell" isActive={sort.column === "year"} direction={sort.direction} onSort={toggleSort} />
                   <th className="text-center py-3 px-4 font-semibold text-muted-foreground text-xs uppercase tracking-wider">Repuestos</th>
                   <th className="text-center py-3 px-4 font-semibold text-muted-foreground text-xs uppercase tracking-wider w-[100px]">Acciones</th>
@@ -40,9 +40,7 @@ export function MachineTable({ machines, sort, toggleSort, pagination, totalItem
               </thead>
               <tbody>
                 {machines.map((machine) => {
-                  const category = catalog.categories.find(c => c.id === machine.category_id);
-                  const group = catalog.groups.find(g => g.id === category?.groupId);
-                  const family = catalog.families.find(f => f.id === group?.familyId);
+                  const family = catalog.families.find(f => f.id === machine.family_id);
                   const productCount = getProductCount(machine.id);
 
                   return (
@@ -73,9 +71,8 @@ export function MachineTable({ machines, sort, toggleSort, pagination, totalItem
                       </td>
 
                       <td className="py-3 px-4 hidden lg:table-cell">
-                        {category ? <div className="space-y-1"><p className="text-xs text-muted-foreground">{family?.label}</p>
-                          <Badge variant="secondary" className={family?.color || "bg-muted"}>{category.name}</Badge></div> :
-                          <Badge variant="outline" className="text-amber-700 dark:text-amber-400">Sin clasificar</Badge>}
+                        {family ? <Badge variant="secondary" className={family.color || "bg-muted"}>{family.label}</Badge> :
+                          <Badge variant="outline" className="text-amber-700 dark:text-amber-400">Sin familia</Badge>}
                       </td>
 
                       <td className="py-3 px-4 text-center hidden lg:table-cell">

@@ -222,8 +222,7 @@ export const ProductTable = memo(function ProductTable({
                               </p>
                               <div className="space-y-1.5">
                                 {machines.map((m, i) => {
-                                  const category = catalog.categories.find(c => c.id === m.category_id);
-                                  const family = catalog.families.find(f => f.id === catalog.groups.find(g => g.id === category?.groupId)?.familyId);
+                                  const family = catalog.families.find(f => f.id === m.family_id);
                                   return (
                                     <div key={i} className="flex items-start gap-2">
                                       <span
@@ -233,7 +232,7 @@ export const ProductTable = memo(function ProductTable({
                                             "bg-slate-100 text-slate-600")
                                         }
                                       >
-                                        {category?.name || "Sin clasificar"}
+                                        {family?.label || "Sin familia"}
                                       </span>
                                       <div className="min-w-0">
                                         <p className="text-xs font-medium leading-tight">

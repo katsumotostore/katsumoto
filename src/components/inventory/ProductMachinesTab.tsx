@@ -27,8 +27,7 @@ export function ProductMachinesTab({ machines }: ProductMachinesTabProps) {
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{machines.length} modelo{machines.length !== 1 ? "s" : ""} compatible{machines.length !== 1 ? "s" : ""}</p>
         <div className="space-y-2">
           {machines.map(machine => {
-            const category = catalog.categories.find(c => c.id === machine.category_id);
-            const family = catalog.families.find(f => f.id === catalog.groups.find(g => g.id === category?.groupId)?.familyId);
+            const family = catalog.families.find(f => f.id === machine.family_id);
             return (
               <div key={machine.id} className="flex items-center gap-3 p-3 rounded-xl border bg-muted/20 hover:bg-muted/40 transition-colors">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${family?.color || "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}><Cog className="w-5 h-5" /></div>
@@ -41,7 +40,7 @@ export function ProductMachinesTab({ machines }: ProductMachinesTabProps) {
                     {machine.year && (<><span className="text-[10px] text-muted-foreground">·</span><span className="text-xs text-muted-foreground">{machine.year}</span></>)}
                   </div>
                 </div>
-                {category && <Badge variant="outline" className="text-xs rounded-lg">{family?.label} · {category.name}</Badge>}
+                {family && <Badge variant="outline" className="text-xs rounded-lg">{family.label}</Badge>}
               </div>
             );
           })}

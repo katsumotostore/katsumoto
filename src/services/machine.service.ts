@@ -37,6 +37,7 @@ export const machineService = {
         brand: formData.brand,
         model: formData.model,
         category: formData.category,
+        family_id: formData.family_id || null,
         category_id: formData.category_id || null,
         year: formData.year || null,
         description: formData.description || null,
@@ -51,7 +52,7 @@ export const machineService = {
   async update(id: string, formData: Partial<MachineModelFormData>): Promise<MachineModel> {
     const orgId = await getCurrentOrgId();
     const updateData = buildUpdatePayload(formData, [
-      "name", "brand", "model", "category", "category_id", "year", "description",
+      "name", "brand", "model", "category", "family_id", "category_id", "year", "description",
     ]);
 
     const { data, error } = await supabase
