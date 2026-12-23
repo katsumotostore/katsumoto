@@ -17,6 +17,7 @@ export function useMachineMutations() {
       brand: data.brand,
       model: data.model,
       category: data.category,
+      category_id: data.category_id,
       year: data.year ? parseInt(data.year) : undefined,
       description: data.description || undefined,
     }),

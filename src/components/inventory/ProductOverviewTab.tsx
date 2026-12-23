@@ -1,7 +1,8 @@
 import type { Product } from "@/lib/types";
 import type { Cents } from "@/lib/types";
 import { formatCents, formatDate } from "@/lib/format";
-import { ProductImage } from "@/components/ProductImage";
+import { ProductImageGallery } from "@/components/ProductImageGallery";
+import { getProductImages } from "@/lib/product-images";
 import {
   Package, Calendar, Building2,
   Tag, DollarSign, QrCode,
@@ -26,11 +27,7 @@ interface ProductOverviewTabProps {
 export function ProductOverviewTab({ product, stockStatus, stockPercent, margin, totalValue, costValue }: ProductOverviewTabProps) {
   return (
     <div className="p-6 mt-0 space-y-5">
-      {!product.image_url ? null : (
-        <div className="w-full max-w-sm mx-auto rounded-2xl overflow-hidden border shadow-sm">
-          <ProductImage src={product.image_url} name={product.name} className="w-full aspect-square" />
-        </div>
-      )}
+      {getProductImages(product).length > 0 && <div className="mx-auto w-full max-w-sm"><ProductImageGallery key={product.id} product={product}/></div>}
 
       {product.description && (
         <div>

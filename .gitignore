@@ -44,3 +44,6 @@ supabase/.temp/
 # Signing keys
 *.key
 *.key.pub
+
+# Local database backups
+.local-backups/

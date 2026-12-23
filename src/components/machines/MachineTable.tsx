@@ -1,6 +1,6 @@
 import { SortableHeader } from "@/components/data-table/SortableHeader";
 import { PaginationControls } from "@/components/data-table/PaginationControls";
-import { MACHINE_CATEGORIES } from "@/lib/constants";
+import { useManagedCatalog } from "@/hooks/useManagedCatalog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Cog, Package, Calendar, Building2, Pencil, Trash2 } from "lucide-react";
@@ -20,6 +20,7 @@ interface MachineTableProps {
 }
 
 export function MachineTable({ machines, sort, toggleSort, pagination, totalItems, getProductCount, onEdit, onDelete }: MachineTableProps) {
+  const { catalog } = useManagedCatalog();
   return (
     <>
       <Card className="rounded-2xl shadow-sm">
@@ -39,14 +40,16 @@ export function MachineTable({ machines, sort, toggleSort, pagination, totalItem
               </thead>
               <tbody>
                 {machines.map((machine) => {
-                  const catInfo = MACHINE_CATEGORIES[machine.category];
+                  const category = catalog.categories.find(c => c.id === machine.category_id);
+                  const group = catalog.groups.find(g => g.id === category?.groupId);
+                  const family = catalog.families.find(f => f.id === group?.familyId);
                   const productCount = getProductCount(machine.id);
 
                   return (
                     <tr key={machine.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${catInfo?.color || "bg-muted"}`}>
+                          <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${family?.color || "bg-muted"}`}>
                             <Cog className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
@@ -70,9 +73,9 @@ export function MachineTable({ machines, sort, toggleSort, pagination, totalItem
                       </td>
 
                       <td className="py-3 px-4 hidden lg:table-cell">
-                        <Badge variant="secondary" className={`text-[10px] rounded-lg ${catInfo?.color || "bg-muted"}`}>
-                          {catInfo?.label || machine.category}
-                        </Badge>
+                        {category ? <div className="space-y-1"><p className="text-xs text-muted-foreground">{family?.label}</p>
+                          <Badge variant="secondary" className={family?.color || "bg-muted"}>{category.name}</Badge></div> :
+                          <Badge variant="outline" className="text-amber-700 dark:text-amber-400">Sin clasificar</Badge>}
                       </td>
 
                       <td className="py-3 px-4 text-center hidden lg:table-cell">

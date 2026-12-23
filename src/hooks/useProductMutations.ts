@@ -48,7 +48,8 @@ export function useProductMutations() {
         max_stock: data.max_stock,
         supplier: data.supplier || undefined,
         tax_affectation: data.tax_affectation,
-        image_url: data.image_url || null,
+        image_url: data.image_urls[0] || data.image_url || null,
+        image_urls: data.image_urls,
         tags: data.tags || [],
       };
 

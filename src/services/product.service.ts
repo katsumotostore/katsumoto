@@ -77,6 +77,7 @@ export const productService = {
         supplier: formData.supplier || null,
         tax_affectation: formData.tax_affectation,
         image_url: formData.image_url || null,
+        image_urls: formData.image_urls || [],
         tags: formData.tags || [],
         is_active: true,
       })
@@ -105,7 +106,7 @@ export const productService = {
     const updateData = buildUpdatePayload(formData, [
       "name", "sku", "product_family", "category_group", "category", "category_id",
       "description", "unit", "price_cents", "cost_cents",
-      "min_stock", "max_stock", "supplier", "tax_affectation", "image_url", "tags",
+      "min_stock", "max_stock", "supplier", "tax_affectation", "image_url", "image_urls", "tags",
     ]);
 
     const { data, error } = await supabase

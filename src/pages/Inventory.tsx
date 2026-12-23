@@ -1,3 +1,4 @@
+import { getProductImages } from "@/lib/product-images";
 import { useManagedCatalog } from "@/hooks/useManagedCatalog";
 import { productCatalogFamily } from "@/lib/managed-catalog";
 import { useState, useMemo, useEffect } from "react";
@@ -85,6 +86,7 @@ const productFormDefaults: ProductFormValues = {
   supplier: "",
   tax_affectation: "gravado",
   image_url: "",
+  image_urls: [],
   tags: [],
   selectedMachineIds: [],
   priceTiers: [],
@@ -317,6 +319,7 @@ export default function Inventory() {
       cost_soles: toSoles(product.cost_cents), stock: product.stock, min_stock: product.min_stock,
       max_stock: product.max_stock, unit: product.unit, supplier: product.supplier || "",
       tax_affectation: product.tax_affectation || "gravado", image_url: product.image_url || "",
+      image_urls: getProductImages(product),
       tags: product.tags || [],
       selectedMachineIds: productMachines.filter((pm) => pm.product_id === product.id).map((pm) => pm.machine_model_id),
       priceTiers: priceTiers.filter((t) => t.product_id === product.id)

@@ -37,6 +37,7 @@ export const productFormSchema = z.object({
   supplier: z.string().max(100, "Máximo 100 caracteres").default(""),
   tax_affectation: TaxAffectationEnum.default("gravado"),
   image_url: z.string().url("URL inválida").or(z.literal("")).default(""),
+  image_urls: z.array(z.string().url("URL de imagen inválida")).default([]),
   tags: z.array(z.string().min(1)).default([]),
   selectedMachineIds: z.array(z.string()).default([]),
   priceTiers: z.array(tierFormSchema).default([]),

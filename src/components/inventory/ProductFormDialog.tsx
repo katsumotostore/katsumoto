@@ -6,17 +6,14 @@ import { useAuth } from "@/lib/auth-context";
 import { UseFormReturn } from "react-hook-form";
 import {
   UNITS,
-  MACHINE_CATEGORIES,
   TAX_AFFECTATION_TYPES,
 } from "@/lib/constants";
-import { ImageUpload } from "@/components/ImageUpload";
+import { ProductImageUploader } from "@/components/inventory/ProductImageUploader";
 import { PriceTiersEditor } from "@/components/inventory/PriceTiersEditor";
-import { storageService } from "@/services/storage.service";
 import type {
   Product,
   TaxAffectation,
   ProductFamily,
-  CategoryGroup,
   MachineModel,
   PriceTier,
   ProductMachineModel,
@@ -75,7 +72,7 @@ export function ProductFormDialog({
   const formFamily = watch("product_family");
   const formCategoryGroup = watch("category_group");
   const [imageUploading, setImageUploading] = useState(false);
-  const formImageUrl = watch("image_url");
+  const formImages = watch("image_urls");
   const formSelectedMachineIds = watch("selectedMachineIds");
   const formPriceTiers = watch("priceTiers");
   const formPriceSoles = watch("price_soles");
@@ -109,24 +106,27 @@ export function ProductFormDialog({
   const canManage = !!user && ["owner","admin","inventory"].includes(user.role);
   const [categorySearch, setCategorySearch] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
+  const [modelSearch, setModelSearch] = useState("");
   const [chosenFamily, setChosenFamily] = useState<string | null>(null);
   useEffect(() => { setChosenFamily(null); setCategorySearch(""); }, [open, editingProduct?.id]);
   const family = catalog.families.find(f => f.id === (chosenFamily ?? catalog.groups.find(g => g.key === formCategoryGroup)?.familyId));
-  const formGroups = catalog.groups.filter(g => g.familyId === family?.id);
-  const group = formGroups.find(g => g.key === formCategoryGroup);
-  const formCategories = catalog.categories.filter(c => c.groupId === group?.id);
+  const formCategories = catalog.categories.filter(c => catalog.groups.some(g => g.id === c.groupId && g.familyId === family?.id));
   const categoryId = watch("category_id");
   const validCategory = formCategories.find(c => c.id === categoryId);
   const chooseCategory = (id: string) => {
     const category = formCategories.find(c => c.id === id);
+    const group = catalog.groups.find(g => g.id === category?.groupId);
+    setValue("category_group", group?.key ?? "", { shouldDirty: true });
     setValue("category_id", id, { shouldDirty: true });
     setValue("category", category?.name ?? "", { shouldDirty: true, shouldValidate: true });
   };
   const createCategory = async () => {
-    if (!group || !categorySearch.trim() || creatingCategory) return;
+    if (!family || !categorySearch.trim() || creatingCategory) return;
     setCreatingCategory(true);
     try {
+      const group = await categoryService.ensureCategoryGroup(family.id, catalog.groups);
       const category = await categoryService.createCategory({ groupId: group.id, name: categorySearch.trim() });
+      setValue("category_group", group.key, { shouldDirty: true });
       await refresh();
       setValue("category_id", category.id, { shouldDirty: true });
       setValue("category", category.name, { shouldDirty: true, shouldValidate: true });
@@ -136,7 +136,7 @@ export function ProductFormDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={v => { if (!imageUploading) onOpenChange(v); }}>
       <DialogContent className="sm:max-w-3xl rounded-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl">
@@ -222,39 +222,16 @@ export function ProductFormDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Grupo</Label><p className="text-xs text-muted-foreground">Ejemplo: Original o Alternativo.</p>
-              <Select
-                value={formCategoryGroup}
-                onValueChange={(v) => {
-                  setValue("category_group", v as CategoryGroup, { shouldDirty: true });
-                  setValue("category", "", { shouldDirty: true });
-                  setValue("category_id", null, { shouldDirty: true });
-                  setCategorySearch("");
-                }}
-              >
-                <SelectTrigger className="rounded-xl">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {formGroups.map((grp) => (
-                    <SelectItem key={grp.key} value={grp.key}>
-                      {grp.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Categoría administrada</Label><p className="text-xs text-muted-foreground">Ejemplo: STIHL o STIHL2, según el grupo.</p>
-              <Input aria-label="Buscar o crear categoría" placeholder="Buscar categoría…" value={categorySearch} onChange={e => setCategorySearch(e.target.value)} disabled={!group || catalogLoading} />
-              <Select value={validCategory?.id ?? ""} onValueChange={chooseCategory} disabled={!group || catalogLoading || !!catalogError}>
+              <Label>Categoría administrada</Label><p className="text-xs text-muted-foreground">Selecciona una categoría de la familia elegida.</p>
+              <Input aria-label="Buscar o crear categoría" placeholder="Buscar categoría…" value={categorySearch} onChange={e => setCategorySearch(e.target.value)} disabled={!family || catalogLoading} />
+              <Select value={validCategory?.id ?? ""} onValueChange={chooseCategory} disabled={!family || catalogLoading || !!catalogError}>
                 <SelectTrigger className="rounded-xl"><SelectValue placeholder="Selecciona una categoría" /></SelectTrigger>
                 <SelectContent>{formCategories.filter(c => c.id === categoryId || c.name.toLocaleLowerCase().includes(categorySearch.toLocaleLowerCase())).map(c => <SelectItem key={c.id} value={c.id}><span className="flex items-center gap-2">{c.imageUrl && <img src={c.imageUrl} alt="" className="h-7 w-7 object-contain rounded" />}{c.name}</span></SelectItem>)}</SelectContent>
               </Select>
               {catalogError && <p role="alert" className="text-sm text-destructive">No se pudo cargar el catálogo. Recarga para reintentar.</p>}
               {!validCategory && editingProduct && <p className="text-sm text-amber-700">Clasificación anterior: {formCategory || editingProduct.category}. Selecciona una categoría activa para guardar.</p>}
               {errors.category && <p className="text-sm text-destructive">{errors.category.message}</p>}
-              {canManage && group && categorySearch.trim() && <Button type="button" variant="outline" disabled={creatingCategory} onClick={() => void createCategory()}>Crear «{categorySearch.trim()}» en {group.label}</Button>}
+              {canManage && family && categorySearch.trim() && <Button type="button" variant="outline" disabled={creatingCategory} onClick={() => void createCategory()}>Crear «{categorySearch.trim()}» en {family.label}</Button>}
             </div>
             <div className="space-y-2">
               <Label>Unidad</Label>
@@ -405,55 +382,36 @@ export function ProductFormDialog({
                 <ImageIcon className="w-4 h-4" />
                 Imagen del Producto
               </Label>
-              <ImageUpload
-                value={formImageUrl || null}
-                onChange={(url) => setValue("image_url", url || "", { shouldDirty: true, shouldValidate: true })}
-                uploadFn={storageService.processAndUpload.bind(storageService)}
-                onUploadingChange={setImageUploading}
-                previewClassName="w-32 h-32"
-              />
+              <ProductImageUploader value={formImages || []} onChange={urls => {
+                setValue("image_urls", urls, { shouldDirty: true, shouldValidate: true });
+                setValue("image_url", urls[0] || "", { shouldDirty: true, shouldValidate: true });
+              }} onUploadingChange={setImageUploading}/>
             </div>
             <div className="sm:col-span-2 space-y-2">
               <Label className="flex items-center gap-2">
                 <Cog className="w-4 h-4" />
                 Modelos de Máquina Compatibles
               </Label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-40 overflow-y-auto">
-                {machineModels
-                  .filter((m) => m.is_active)
-                  .map((machine) => {
+              <p className="text-xs text-muted-foreground">Selecciona todos los modelos compatibles con la categoría elegida.</p>
+              <Input aria-label="Buscar modelos compatibles" placeholder="Buscar por nombre, marca o modelo…" value={modelSearch} onChange={e => setModelSearch(e.target.value)} disabled={!categoryId}/>
+              <div className="flex items-center justify-between text-xs text-muted-foreground" aria-live="polite">
+                <span>{formSelectedMachineIds.length} seleccionados</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto">
+                {machineModels.filter(m => m.is_active && ((!!categoryId && m.category_id === categoryId) || formSelectedMachineIds.includes(m.id)))
+                  .filter(m => [m.name,m.brand,m.model].join(" ").toLocaleLowerCase().includes(modelSearch.toLocaleLowerCase()))
+                  .map(machine => {
                     const selected = formSelectedMachineIds.includes(machine.id);
-                    const catInfo = MACHINE_CATEGORIES[machine.category];
-                    return (
-                      <button
-                        key={machine.id}
-                        type="button"
-                        onClick={() => toggleMachine(machine.id)}
-                        className={
-                          "p-2 rounded-xl border text-left text-xs transition-colors " +
-                          (selected
-                            ? "border-orange-400 bg-orange-50 dark:bg-orange-900/20 dark:border-orange-700"
-                            : "border-border hover:bg-muted/50")
-                        }
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={
-                              "text-[9px] px-1.5 py-0.5 rounded-md font-medium " +
-                              (catInfo?.color || "bg-slate-100 text-slate-600")
-                            }
-                          >
-                            {catInfo?.label?.split(" ")[0] || "Otro"}
-                          </span>
-                        </div>
-                        <p className="font-medium mt-1 truncate">{machine.name}</p>
-                        <p className="text-muted-foreground text-[10px]">
-                          {machine.brand} {"\u00B7"} {machine.model}
-                        </p>
-                      </button>
-                    );
+                    return <button key={machine.id} type="button" role="checkbox" aria-checked={selected} onClick={() => toggleMachine(machine.id)}
+                      className={"flex items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 " + (selected ? "border-orange-500 bg-orange-50 dark:bg-orange-950/30" : "hover:bg-muted/50")}>
+                      <span aria-hidden="true" className={"flex h-5 w-5 shrink-0 items-center justify-center rounded border " + (selected ? "bg-orange-600 text-white border-orange-600" : "border-muted-foreground/50")}>{selected ? "✓" : ""}</span>
+                      <span className="min-w-0"><span className="block font-medium text-sm">{machine.name}</span><span className="block text-xs text-muted-foreground">{machine.brand} · {machine.model}</span>
+                        {machine.category_id !== categoryId && <span className="text-xs text-amber-700 dark:text-amber-400">Vínculo de otra categoría</span>}</span>
+                    </button>;
                   })}
               </div>
+              {!categoryId && <p className="text-xs text-muted-foreground">Elige una categoría para ver sus modelos.</p>}
+              {categoryId && !machineModels.some(m => m.is_active && m.category_id === categoryId) && <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Esta categoría aún no tiene modelos. Puedes agregarlos desde la pestaña Categorías.</p>}
             </div>
             <div className="sm:col-span-2">
               <PriceTiersEditor
@@ -468,6 +426,7 @@ export function ProductFormDialog({
             <Button
               variant="outline"
               type="button"
+              disabled={imageUploading}
               onClick={() => onOpenChange(false)}
               className="rounded-xl"
             >

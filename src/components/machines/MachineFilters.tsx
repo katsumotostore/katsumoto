@@ -1,9 +1,12 @@
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search } from "lucide-react";
-import { MACHINE_CATEGORIES, MACHINE_CATEGORY_KEYS } from "@/lib/constants";
+import type { ManagedCatalog } from "@/lib/managed-catalog";
 
 interface MachineFiltersProps {
+  familyFilter: string;
+  onFamilyChange: (value: string) => void;
+  catalog: ManagedCatalog;
   search: string;
   onSearchChange: (value: string) => void;
   categoryFilter: string;
@@ -13,7 +16,7 @@ interface MachineFiltersProps {
   usedBrands: string[];
 }
 
-export function MachineFilters({ search, onSearchChange, categoryFilter, onCategoryChange, brandFilter, onBrandChange, usedBrands }: MachineFiltersProps) {
+export function MachineFilters({ familyFilter, onFamilyChange, catalog, search, onSearchChange, categoryFilter, onCategoryChange, brandFilter, onBrandChange, usedBrands }: MachineFiltersProps) {
   return (
     <div className="flex flex-col sm:flex-row gap-3">
       <div className="relative flex-1">
@@ -25,17 +28,18 @@ export function MachineFilters({ search, onSearchChange, categoryFilter, onCateg
           className="pl-10 rounded-xl"
         />
       </div>
+      <Select value={familyFilter} onValueChange={onFamilyChange}>
+        <SelectTrigger className="w-full sm:w-48 rounded-xl" aria-label="Familia"><SelectValue placeholder="Familia"/></SelectTrigger>
+        <SelectContent><SelectItem value="all">Todas las familias</SelectItem>
+          {catalog.families.map(f => <SelectItem key={f.id} value={f.id}>{f.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
       <Select value={categoryFilter} onValueChange={onCategoryChange}>
-        <SelectTrigger className="w-full sm:w-48 rounded-xl">
-          <SelectValue placeholder="Categoría" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Todas las categorías</SelectItem>
-          {MACHINE_CATEGORY_KEYS.map((key) => (
-            <SelectItem key={key} value={key}>
-              {MACHINE_CATEGORIES[key]?.label || key}
-            </SelectItem>
-          ))}
+        <SelectTrigger className="w-full sm:w-48 rounded-xl" aria-label="Categoría"><SelectValue placeholder="Categoría"/></SelectTrigger>
+        <SelectContent><SelectItem value="all">Todas las categorías</SelectItem>
+          {familyFilter === "all" && <SelectItem value="unassigned">Sin clasificar</SelectItem>}
+          {catalog.categories.filter(c => familyFilter === "all" || catalog.groups.some(g => g.id === c.groupId && g.familyId === familyFilter))
+            .map(c => <SelectItem key={c.id} value={c.id}>{c.name} · {catalog.families.find(f => f.id === catalog.groups.find(g => g.id === c.groupId)?.familyId)?.label}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={brandFilter} onValueChange={onBrandChange}>

@@ -185,6 +185,12 @@ export const categoryService = {
     if (error) throw error;
   },
 
+  async ensureCategoryGroup(familyId: string, groups: ManagedCategoryGroup[]): Promise<ManagedCategoryGroup> {
+    const existing = groups.find(g => g.familyId === familyId && g.isActive !== false);
+    if (existing) return existing;
+    return this.createGroup({ familyId, key: `g_${crypto.randomUUID().replaceAll("-", "")}`, label: "General", icon: "Folder" });
+  },
+
   async createCategory(data: { groupId: string; name: string; imageUrl?: string; sortOrder?: number }): Promise<ManagedCategory> {
     const { data: result, error } = await supabase
       .from("managed_categories")

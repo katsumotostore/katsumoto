@@ -4,10 +4,9 @@ import { SortableHeader } from "@/components/data-table/SortableHeader";
 import { ProductImage } from "@/components/ProductImage";
 import { formatCents } from "@/lib/format";
 import {
-  MACHINE_CATEGORIES,
   TAX_AFFECTATION_TYPES,
 } from "@/lib/constants";
-import { getGroupInfo } from "@/lib/managed-catalog";
+
 import {
   getMarginBadgeColor,
   getMarginColor,
@@ -69,7 +68,7 @@ export const ProductTable = memo(function ProductTable({
   onDelete,
   onPrintLabel,
 }: ProductTableProps) {
-  const { all: { groups: catalogGroups } } = useManagedCatalog();
+  const { all: catalog } = useManagedCatalog();
   const productsWithTiers = useMemo(() => new Set(priceTiers.map((t) => t.product_id)), [priceTiers]);
 
   const machineMap = useMemo(() => {
@@ -102,7 +101,7 @@ export const ProductTable = memo(function ProductTable({
               <tr className="border-b bg-muted/40">
                 <SortableHeader column="name" label="Producto" className="text-left" isActive={sort.column === "name"} direction={sort.direction} onSort={toggleSort} />
                 <th className="text-left py-3 px-4 font-semibold text-muted-foreground text-xs uppercase tracking-wider hidden md:table-cell">
-                  Grupo
+                  Familia
                 </th>
                 <SortableHeader
                   column="category"
@@ -137,7 +136,9 @@ export const ProductTable = memo(function ProductTable({
                   product.max_stock > 0
                     ? Math.min(100, (product.stock / product.max_stock) * 100)
                     : 0;
-                const grpInfo = getGroupInfo(product.category_group, catalogGroups);
+                const category = catalog.categories.find(c => c.id === product.category_id);
+                const group = catalog.groups.find(g => g.id === category?.groupId || (!category && g.key === product.category_group));
+                const family = catalog.families.find(f => f.id === group?.familyId);
                 const marginInfo = marginMap.get(product.id);
                 const hasTiers = productsWithTiers.has(product.id);
                 const tierCount = tierCountMap.get(product.id) || 0;
@@ -176,14 +177,14 @@ export const ProductTable = memo(function ProductTable({
                       </div>
                     </td>
                     <td className="py-3 px-4 hidden md:table-cell">
-                      {grpInfo && (
+                      {family && (
                         <Badge
                           variant="secondary"
                           className={
-                            "text-[10px] rounded-lg border " + grpInfo.color
+                            "text-[10px] rounded-lg border " + family.color
                           }
                         >
-                          {grpInfo.label}
+                          {family.label}
                         </Badge>
                       )}
                     </td>
@@ -221,17 +222,18 @@ export const ProductTable = memo(function ProductTable({
                               </p>
                               <div className="space-y-1.5">
                                 {machines.map((m, i) => {
-                                  const catInfo = MACHINE_CATEGORIES[m.category];
+                                  const category = catalog.categories.find(c => c.id === m.category_id);
+                                  const family = catalog.families.find(f => f.id === catalog.groups.find(g => g.id === category?.groupId)?.familyId);
                                   return (
                                     <div key={i} className="flex items-start gap-2">
                                       <span
                                         className={
                                           "text-[9px] px-1.5 py-0.5 rounded-md font-medium flex-shrink-0 mt-0.5 " +
-                                          (catInfo?.color ||
+                                          (family?.color ||
                                             "bg-slate-100 text-slate-600")
                                         }
                                       >
-                                        {catInfo?.label?.split(" ")[0] || "Otro"}
+                                        {category?.name || "Sin clasificar"}
                                       </span>
                                       <div className="min-w-0">
                                         <p className="text-xs font-medium leading-tight">

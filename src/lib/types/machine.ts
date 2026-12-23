@@ -19,6 +19,7 @@ export interface MachineModel {
   brand: string;
   model: string;
   category: MachineCategory;
+  category_id?: string | null;
   year: number | null;
   description: string | null;
   image_url: string | null;
@@ -32,6 +33,7 @@ export interface MachineModelFormData {
   brand: string;
   model: string;
   category: MachineCategory;
+  category_id?: string | null;
   year?: number;
   description?: string;
 }

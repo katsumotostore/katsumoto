@@ -33,9 +33,10 @@ interface ProductImageProps {
   name?: string;
   className?: string;
   fallbackIcon?: React.ReactNode;
+  fit?: "cover" | "contain";
 }
 
-export function ProductImage({ src, name = "", className = "", fallbackIcon }: ProductImageProps) {
+export function ProductImage({ src, name = "", className = "", fallbackIcon, fit = "cover" }: ProductImageProps) {
   const [hasError, setHasError] = useState(false);
 
   if (src && !hasError) {
@@ -44,7 +45,7 @@ export function ProductImage({ src, name = "", className = "", fallbackIcon }: P
         src={src}
         alt={name}
         onError={() => setHasError(true)}
-        className={`object-cover ${className}`}
+        className={`${fit === "contain" ? "object-contain" : "object-cover"} ${className}`}
         loading="lazy"
       />
     );

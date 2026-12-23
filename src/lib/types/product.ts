@@ -20,6 +20,7 @@ export interface Product {
   max_stock: number;
   supplier: string | null;
   image_url: string | null;
+  image_urls?: string[];
   tax_affectation: TaxAffectation;
   tags: string[];
   is_active: boolean;
@@ -43,6 +44,7 @@ export interface ProductFormData {
   max_stock: number;
   supplier?: string;
   image_url?: string | null;
+  image_urls?: string[];
   tax_affectation: TaxAffectation;
   tags?: string[];
 }

@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useTableSort } from "@/hooks/useTableSort";
 import { usePagination } from "@/hooks/usePagination";
+import { useManagedCatalog } from "@/hooks/useManagedCatalog";
 import { useMachines } from "@/hooks/useMachines";
 import { useMachineMutations } from "@/hooks/useMachineMutations";
 import { HelpHint } from "@/components/HelpHint";
@@ -24,6 +25,8 @@ export default function MachineModels() {
   const { saveMachineAsync, deleteMachine, isSaving: _isSaving } = useMachineMutations();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search);
+  const { catalog, isLoading: catalogLoading, error: catalogError } = useManagedCatalog();
+  const [familyFilter, setFamilyFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [brandFilter, setBrandFilter] = useState("all");
 
@@ -36,19 +39,22 @@ export default function MachineModels() {
     return machineModels.filter((m) => {
       const q = debouncedSearch.toLowerCase();
       const matchSearch = m.name.toLowerCase().includes(q) || m.brand.toLowerCase().includes(q) || m.model.toLowerCase().includes(q);
-      const matchCategory = categoryFilter === "all" || m.category === categoryFilter;
+      const category = catalog.categories.find(c => c.id === m.category_id);
+      const group = catalog.groups.find(g => g.id === category?.groupId);
+      const matchFamily = familyFilter === "all" || group?.familyId === familyFilter;
+      const matchCategory = categoryFilter === "all" || (categoryFilter === "unassigned" ? !category : category?.id === categoryFilter);
       const matchBrand = brandFilter === "all" || m.brand === brandFilter;
-      return matchSearch && matchCategory && matchBrand;
+      return matchSearch && matchFamily && matchCategory && matchBrand;
     });
-  }, [machineModels, debouncedSearch, categoryFilter, brandFilter]);
+  }, [machineModels, debouncedSearch, familyFilter, categoryFilter, brandFilter, catalog]);
 
   const machineComparators = useMemo(() => ({
     name: (a: MachineModel, b: MachineModel) => a.name.localeCompare(b.name),
     brand: (a: MachineModel, b: MachineModel) => a.brand.localeCompare(b.brand),
     model: (a: MachineModel, b: MachineModel) => a.model.localeCompare(b.model),
-    category: (a: MachineModel, b: MachineModel) => a.category.localeCompare(b.category),
+    category: (a: MachineModel, b: MachineModel) => (catalog.categories.find(c => c.id === a.category_id)?.name || "").localeCompare(catalog.categories.find(c => c.id === b.category_id)?.name || ""),
     year: (a: MachineModel, b: MachineModel) => (a.year || 0) - (b.year || 0),
-  }), []);
+  }), [catalog]);
 
   const { sort, toggleSort, sorted } = useTableSort<MachineModel, "name" | "brand" | "model" | "category" | "year">(filtered, {
     comparators: machineComparators,
@@ -66,7 +72,7 @@ export default function MachineModels() {
     totalCompatibilities: filtered.reduce((sum, m) => sum + getProductCount(m.id), 0),
   }), [filtered, getProductCount]);
 
-  if (isLoading) {
+  if (isLoading || catalogLoading) {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="w-8 h-8 animate-spin text-orange-600" />
@@ -74,7 +80,7 @@ export default function MachineModels() {
     );
   }
 
-  if (error) {
+  if (error || catalogError) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-4">
         <AlertCircle className="w-12 h-12 text-red-500" />
@@ -124,6 +130,9 @@ export default function MachineModels() {
       <MachineFilters
         search={search}
         onSearchChange={updateSearch}
+        familyFilter={familyFilter}
+        onFamilyChange={v => { setFamilyFilter(v); setCategoryFilter("all"); pagination.resetPage(); }}
+        catalog={catalog}
         categoryFilter={categoryFilter}
         onCategoryChange={updateCategoryFilter}
         brandFilter={brandFilter}

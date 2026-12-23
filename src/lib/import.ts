@@ -139,6 +139,7 @@ export function mapRowToFormValues(
     supplier: mapped.supplier || "",
     tax_affectation: (mapped.tax_affectation as "gravado" | "exonerado" | "inafecto" | "exportacion") || "gravado",
     image_url: "",
+    image_urls: [],
     tags,
     selectedMachineIds: [],
     priceTiers: [],
