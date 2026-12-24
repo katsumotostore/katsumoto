@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Search, X, ChevronLeft, ChevronRight, Package, FilterX, Tag, Images } from "lucide-react";
+import { Search, X, ChevronLeft, ChevronRight, Package, FilterX, Tag, Images, Cog } from "lucide-react";
 
 interface PosProductGridProps {
   products: Product[];
@@ -41,7 +41,7 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search);
   const [typeFilter, setTypeFilter] = useState("all");
-  const [familyFilter, setFamilyFilter] = useState("all");
+  const [familyFilters, setFamilyFilters] = useState<string[]>([]);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [modelFilter, setModelFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
@@ -61,20 +61,28 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
     }
     return result;
   }, [productMachines]);
-  const categories = useMemo(() => catalogCategories(catalog, familyFilter, "all"), [catalog, familyFilter]);
+  const categories = useMemo(() => {
+    const available = catalogCategories(catalog, "all", "all");
+    if (familyFilters.length === 0) return available;
+    const familyIds = new Set(catalog.families.filter(f => familyFilters.includes(f.key)).map(f => f.id));
+    return available.filter(c => familyIds.has(catalog.groups.find(g => g.id === c.groupId)?.familyId || ""));
+  }, [catalog, familyFilters]);
   const models = useMemo(() => {
     const category = catalog.categories.find(c => c.id === categoryFilter);
     const categoryFamilyId = catalog.groups.find(g => g.id === category?.groupId)?.familyId;
-    const familyId = familyFilter === "all" ? categoryFamilyId : catalog.families.find(f => f.key === familyFilter)?.id;
-    return machineModels.filter(m => m.is_active && (!familyId || m.family_id === familyId))
+    const selectedFamilyIds = familyFilters.length > 0
+      ? new Set(catalog.families.filter(f => familyFilters.includes(f.key)).map(f => f.id))
+      : categoryFamilyId ? new Set([categoryFamilyId]) : null;
+    return machineModels.filter(m => m.is_active && (!selectedFamilyIds || selectedFamilyIds.has(m.family_id || "")))
       .sort((a,b) => a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model) || a.name.localeCompare(b.name));
-  }, [catalog, familyFilter, categoryFilter, machineModels]);
+  }, [catalog, familyFilters, categoryFilter, machineModels]);
 
   const changeType = (value: string) => {
-    setTypeFilter(value); setFamilyFilter("all"); setCategoryFilter("all"); setModelFilter("all"); setPage(1);
+    setTypeFilter(value); setFamilyFilters([]); setCategoryFilter("all"); setModelFilter("all"); setPage(1);
   };
-  const changeFamily = (value: string) => {
-    setFamilyFilter(value); setCategoryFilter("all"); setModelFilter("all"); setPage(1);
+  const toggleFamily = (value: string) => {
+    setFamilyFilters(current => current.includes(value) ? current.filter(f => f !== value) : [...current, value]);
+    setCategoryFilter("all"); setModelFilter("all"); setPage(1);
   };
   const changeCategory = (value: string) => {
     setCategoryFilter(value); setModelFilter("all"); setPage(1);
@@ -98,11 +106,11 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
         (stockFilter === "out" && p.stock === 0);
       return matchSearch && matchStock &&
         (typeFilter === "all" || p.product_family === typeFilter) &&
-        (familyFilter === "all" || familyByProduct.get(p.id) === familyFilter) &&
+        (familyFilters.length === 0 || familyFilters.includes(familyByProduct.get(p.id) || "")) &&
         (categoryFilter === "all" || p.category_id === categoryFilter) &&
         (modelFilter === "all" || modelsByProduct.get(p.id)?.has(modelFilter));
     });
-  }, [products, debouncedSearch, stockFilter, typeFilter, familyFilter, categoryFilter, modelFilter, familyByProduct, modelsByProduct]);
+  }, [products, debouncedSearch, stockFilter, typeFilter, familyFilters, categoryFilter, modelFilter, familyByProduct, modelsByProduct]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -118,9 +126,9 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
     setTimeout(() => setJustAdded(null), 400);
   };
 
-  const hasActiveFilters = [typeFilter, familyFilter, categoryFilter, modelFilter, stockFilter].some(v => v !== "all") || !!search;
+  const hasActiveFilters = typeFilter !== "all" || familyFilters.length > 0 || categoryFilter !== "all" || modelFilter !== "all" || stockFilter !== "all" || !!search;
   const clearFilters = () => {
-    setSearch(""); setTypeFilter("all"); setFamilyFilter("all"); setCategoryFilter("all");
+    setSearch(""); setTypeFilter("all"); setFamilyFilters([]); setCategoryFilter("all");
     setModelFilter("all"); setStockFilter("all"); setPage(1);
   };
 
@@ -139,22 +147,28 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
               className={"rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 " +
                 (typeFilter === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{label}</button>)}
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">Familia</label>
-            <Select value={familyFilter} onValueChange={changeFamily} disabled={catalogLoading || !!catalogError}>
-              <SelectTrigger aria-label="Familia" className="h-9 rounded-lg"><SelectValue placeholder="Todas las familias"/></SelectTrigger>
-              <SelectContent><SelectItem value="all">Todas las familias</SelectItem>
-                {catalog.families.map(f => <SelectItem key={f.id} value={f.key}>{f.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <fieldset disabled={catalogLoading || !!catalogError} className="space-y-2">
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">Familia <span className="font-normal">{familyFilters.length ? `· ${familyFilters.length} seleccionada${familyFilters.length === 1 ? "" : "s"}` : "· Todas"}</span></legend>
+              <div className="grid max-h-[112px] grid-cols-2 gap-1 overflow-y-auto rounded-xl border bg-background/80 p-1.5 sm:grid-cols-3 xl:grid-cols-2">
+                <label className={`flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors ${familyFilters.length === 0 ? "bg-orange-50 font-semibold text-orange-800 ring-1 ring-orange-200 dark:bg-orange-950/40 dark:text-orange-200" : "text-muted-foreground hover:bg-muted/60"}`}>
+                  <input type="checkbox" checked={familyFilters.length === 0} onChange={() => { setFamilyFilters([]); setCategoryFilter("all"); setModelFilter("all"); setPage(1); }} className="h-3.5 w-3.5 accent-orange-600" aria-label="Todas las familias" />
+                  <span>Todas</span>
+                </label>
+                {catalog.families.map(f => <label key={f.id} className={`flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors ${familyFilters.includes(f.key) ? "bg-orange-50 font-semibold text-orange-800 ring-1 ring-orange-200 dark:bg-orange-950/40 dark:text-orange-200" : "hover:bg-muted/60"}`}>
+                  <input type="checkbox" checked={familyFilters.includes(f.key)} onChange={() => toggleFamily(f.key)} className="h-3.5 w-3.5 shrink-0 accent-orange-600" />
+                  <span className="truncate">{f.label}</span>
+                </label>)}
+              </div>
+            </fieldset>
           </div>
           <div className="space-y-1">
             <label className="text-xs font-medium text-muted-foreground">Categoría</label>
             <Select value={categoryFilter} onValueChange={changeCategory} disabled={catalogLoading || !!catalogError}>
               <SelectTrigger aria-label="Categoría" className="h-9 rounded-lg"><SelectValue placeholder="Todas las categorías"/></SelectTrigger>
               <SelectContent><SelectItem value="all">Todas las categorías</SelectItem>
-                {categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}{familyFilter === "all" ? ` · ${catalog.families.find(f => f.id === catalog.groups.find(g => g.id === c.groupId)?.familyId)?.label || ""}` : ""}</SelectItem>)}
+                {categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}{familyFilters.length !== 1 ? ` · ${catalog.families.find(f => f.id === catalog.groups.find(g => g.id === c.groupId)?.familyId)?.label || ""}` : ""}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -163,7 +177,7 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
             <Select value={modelFilter} onValueChange={v => { setModelFilter(v); setPage(1); }} disabled={modelsLoading || !!modelsError}>
               <SelectTrigger aria-label="Modelo compatible" className="h-9 rounded-lg"><SelectValue placeholder="Todos los modelos"/></SelectTrigger>
               <SelectContent><SelectItem value="all">Todos los modelos</SelectItem>
-                {models.map(m => <SelectItem key={m.id} value={m.id}>{m.brand} · {m.model} · {m.name}{familyFilter === "all" ? ` · ${catalog.families.find(f => f.id === m.family_id)?.label || "Sin familia"}` : ""}</SelectItem>)}
+                {models.map(m => <SelectItem key={m.id} value={m.id}>{m.brand} · {m.model} · {m.name}{familyFilters.length !== 1 ? ` · ${catalog.families.find(f => f.id === m.family_id)?.label || "Sin familia"}` : ""}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -200,6 +214,10 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
             const tierInfo = tierInfoMap.get(product.id);
 
             const imageCount = getProductImages(product).length;
+            const linkedModels = [...(modelsByProduct.get(product.id) || [])]
+              .map(id => machineModels.find(m => m.id === id))
+              .filter((model): model is NonNullable<typeof model> => !!model && model.is_active)
+              .sort((a, b) => a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model));
             return (
               <div key={product.id} className="flex flex-col overflow-hidden rounded-xl border border-border/60 bg-card">
               <button
@@ -252,6 +270,15 @@ export function PosProductGrid({ products, priceTiers, onAdd, disabled }: PosPro
                   </div>
                 </div>
               </button>
+              {linkedModels.length > 0 && <div className="border-t bg-muted/20 px-2 py-2" aria-label={`${linkedModels.length} modelos compatibles`}>
+                <p className="mb-1.5 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><Cog className="h-3 w-3"/>Modelos compatibles</p>
+                <div className="flex flex-wrap gap-1">
+                  {linkedModels.slice(0, 2).map(model => <span key={model.id} title={`${model.name} · ${model.brand} ${model.model}`} className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-background px-1.5 py-1 text-[10px] leading-tight text-foreground/80">
+                    <Cog className="h-2.5 w-2.5 shrink-0 text-orange-600"/><span className="truncate">{model.brand} {model.model || model.name}</span>
+                  </span>)}
+                  {linkedModels.length > 2 && <span className="rounded-md bg-muted px-1.5 py-1 text-[10px] font-medium text-muted-foreground">+{linkedModels.length - 2}</span>}
+                </div>
+              </div>}
               {imageCount > 0 && <button type="button" onClick={() => setPreviewProduct(product)}
                 aria-label={`Ver ${imageCount} imágenes de ${product.name}`}
                 className="flex items-center justify-center gap-1.5 border-t px-2 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
